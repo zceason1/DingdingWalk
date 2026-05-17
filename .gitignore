@@ -1,0 +1,14 @@
+.DS_Store
+
+# Local development notes and generated planning artifacts.
+internal/
+
+# Build outputs and local compiler caches.
+build/
+dist/
+.swift-module-cache/
+Tests/.build/
+
+# macOS packaging byproducts.
+*.dmg
+*.zip

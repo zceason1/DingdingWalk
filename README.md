@@ -26,6 +26,8 @@ English | [简体中文](README.zh-CN.md)
   <a href="https://github.com/zceason1/DingdingWalk/issues">Feedback</a>
 </p>
 
+> For end users: download the `.dmg` installer from [Releases](https://github.com/zceason1/DingdingWalk/releases). Do not use GitHub's auto-generated `Source code` archives unless you want to build from source.
+
 ---
 
 ## Features
@@ -46,9 +48,16 @@ English | [简体中文](README.zh-CN.md)
 
 ### Option 1: Download
 
-Go to the [Releases](https://github.com/zceason1/DingdingWalk/releases) page and download the latest `DingdingWalk.zip` release asset.
+Go to the [Releases](https://github.com/zceason1/DingdingWalk/releases) page and download the `.dmg` file that matches your Mac.
 
-Unzip it, then open `DingdingWalk.app`.
+Choose the file for your Mac:
+
+| File | Device |
+| --- | --- |
+| `DingdingWalk-v1.0.0-arm64.dmg` | Apple Silicon Mac, such as M1/M2/M3/M4 |
+| `DingdingWalk-v1.0.0-x86_64.dmg` | Intel Mac |
+
+Open the `.dmg`, then move `DingdingWalk.app` to Applications or open it directly.
 
 > The current public build uses ad-hoc signing. On first launch, macOS may show an "unidentified developer" warning. Open System Settings -> Privacy & Security and choose to allow the app.
 

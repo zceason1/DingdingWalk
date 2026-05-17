@@ -26,6 +26,8 @@
   <a href="https://github.com/zceason1/DingdingWalk/issues">反馈问题</a>
 </p>
 
+> 普通用户请从 [Releases](https://github.com/zceason1/DingdingWalk/releases) 下载 `.dmg` 安装包。不要下载 GitHub 自动生成的 `Source code`，除非你想从源码构建。
+
 ---
 
 ## 功能特色
@@ -46,9 +48,14 @@
 
 ### 方式一：下载
 
-前往 [Releases](https://github.com/zceason1/DingdingWalk/releases) 页面，下载最新版本的 `DingdingWalk.zip`。
+前往 [Releases](https://github.com/zceason1/DingdingWalk/releases) 页面，根据你的 Mac 芯片选择下载：
 
-解压后打开 `DingdingWalk.app`。
+| 文件 | 适用设备 |
+| --- | --- |
+| `DingdingWalk-v1.0.0-arm64.dmg` | Apple Silicon Mac，M1/M2/M3/M4 等 |
+| `DingdingWalk-v1.0.0-x86_64.dmg` | Intel Mac |
+
+打开 `.dmg` 后，将 `DingdingWalk.app` 拖到 Applications/应用程序，或直接打开使用。
 
 > 当前公开构建使用 ad-hoc 签名。首次打开时 macOS 可能提示“无法验证开发者”，请到 系统设置 -> 隐私与安全性 中选择允许打开。
 

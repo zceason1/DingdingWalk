@@ -83,6 +83,15 @@ struct MenuStatusPresentation {
         }
         return summary
     }
+
+    var showsRestButton: Bool {
+        switch mode {
+        case .working, .waiting:
+            return true
+        case .breaking, .paused, .nonWorkday, .beforeHours, .afterHours, .quietHours, .silent:
+            return false
+        }
+    }
 }
 
 enum MenuBarTextContrastPolicy {

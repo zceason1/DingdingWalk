@@ -52,8 +52,8 @@
 
 | 文件 | 适用设备 |
 | --- | --- |
-| `DingdingWalk-v1.0.0-arm64.dmg` | Apple Silicon Mac，M1/M2/M3/M4 等 |
-| `DingdingWalk-v1.0.0-x86_64.dmg` | Intel Mac |
+| `DingdingWalk-v1.1.0-arm64.dmg` | Apple Silicon Mac，M1/M2/M3/M4 等 |
+| `DingdingWalk-v1.1.0-x86_64.dmg` | Intel Mac |
 
 打开 `.dmg` 后，将 `DingdingWalk.app` 拖到 Applications/应用程序，或直接打开使用。
 

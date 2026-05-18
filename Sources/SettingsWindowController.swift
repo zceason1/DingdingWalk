@@ -21,6 +21,7 @@ final class SettingsWindowController: NSWindowController {
     var onAboutRequested: (() -> Void)?
     var onResetCurrentTimerRequested: (() -> Void)?
     var onOnboardingRequested: (() -> Void)?
+    var onReminderPreviewRequested: (() -> Void)?
 
     private final class FlippedContentView: NSView {
         override var isFlipped: Bool { true }
@@ -83,6 +84,7 @@ final class SettingsWindowController: NSWindowController {
     private var embeddedStatsResponseDescLabel: NSTextField?
     private var embeddedStatsResponseBar: NSProgressIndicator?
     private var embeddedStatsChartView: BarChartView?
+    private var embeddedStatsResetButton: NSButton?
     private var lastEmbeddedStatsSignature = ""
     private var expandedQuietRuleID: UUID?
     private var timerRhythmDraft: TimerRhythmDraft?
@@ -106,6 +108,12 @@ final class SettingsWindowController: NSWindowController {
         self.init(window: win)
         win.delegate = self
         buildUI()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(statsDidReset),
+            name: .dingdingWalkStatsDidReset,
+            object: nil
+        )
         reloadFromSettings(preserveScroll: false)
         startStatusTimer()
     }
@@ -502,6 +510,16 @@ final class SettingsWindowController: NSWindowController {
         chartPanel.heightAnchor.constraint(equalToConstant: 190).isActive = true
         appendSectionContent(chartPanel, to: card)
 
+        let resetButton = NSButton(title: "清空统计...", target: self, action: #selector(confirmResetStats))
+        let resetRow = makeActionRow(
+            icon: "trash",
+            title: "清空统计数据",
+            button: resetButton,
+            detail: "清除今日和历史统计记录，并从 0 重新开始计算"
+        )
+        embeddedStatsResetButton = resetButton
+        appendSectionContent(resetRow, to: card)
+
         addContentView(card)
         refreshEmbeddedStats()
     }
@@ -514,6 +532,7 @@ final class SettingsWindowController: NSWindowController {
         embeddedStatsResponseDescLabel = nil
         embeddedStatsResponseBar = nil
         embeddedStatsChartView = nil
+        embeddedStatsResetButton = nil
         lastEmbeddedStatsSignature = ""
     }
 
@@ -714,6 +733,15 @@ final class SettingsWindowController: NSWindowController {
             control: retryCountControl
         )
         appendSectionContent(retryRow, to: card)
+
+        let previewButton = NSButton(title: "预览提醒", target: self, action: #selector(previewReminder))
+        let previewRow = makeActionRow(
+            icon: "eye",
+            title: "预览提醒",
+            button: previewButton,
+            detail: "查看当前提醒样式，不影响计时和统计数据"
+        )
+        appendSectionContent(previewRow, to: card)
 
         addContentView(card)
     }
@@ -1774,12 +1802,29 @@ final class SettingsWindowController: NSWindowController {
         onStatsRequested?()
     }
 
+    @objc private func confirmResetStats() {
+        presentStatsResetConfirmation(from: window) { [weak self] in
+            StatsManager.shared.resetAll()
+            self?.lastEmbeddedStatsSignature = ""
+            self?.refreshEmbeddedStats()
+        }
+    }
+
+    @objc private func statsDidReset() {
+        lastEmbeddedStatsSignature = ""
+        refreshEmbeddedStats()
+    }
+
     @objc private func openAbout() {
         onAboutRequested?()
     }
 
     @objc private func openOnboarding() {
         onOnboardingRequested?()
+    }
+
+    @objc private func previewReminder() {
+        onReminderPreviewRequested?()
     }
 
     @objc private func addRepeatQuietRule() {

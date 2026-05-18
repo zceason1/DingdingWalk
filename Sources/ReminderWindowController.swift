@@ -11,6 +11,7 @@ final class ReminderWindowController: NSWindowController {
 
     private enum DisplayMode {
         case reminder
+        case preview
         case breaking
     }
 
@@ -71,6 +72,22 @@ final class ReminderWindowController: NSWindowController {
         snoozeButton.title = snoozeTitle
         snoozeButton.isEnabled = true
         footnoteLabel.stringValue = "选择“在忙”只顺延当前这一轮，不会改变你的工作安排。"
+        applyTimerLayout()
+    }
+
+    func configurePreview(title: String, message: String, snoozeTitle: String) {
+        displayMode = .preview
+        emojiLabel.stringValue = "🚶"
+        badgeLabel.stringValue = "提醒预览"
+        titleLabel.stringValue = title
+        messageLabel.stringValue = message
+        timerCaptionLabel.stringValue = "当前节奏"
+        timerLabel.stringValue = "仅预览，不计入统计"
+        walkButton.title = "关闭预览"
+        walkButton.isEnabled = true
+        snoozeButton.title = snoozeTitle
+        snoozeButton.isEnabled = false
+        footnoteLabel.stringValue = "预览不会改变当前计时，也不会写入统计数据。"
         applyTimerLayout()
     }
 
@@ -325,7 +342,7 @@ final class ReminderWindowController: NSWindowController {
 
     private func applyTimerLayout() {
         switch displayMode {
-        case .reminder:
+        case .reminder, .preview:
             timerLabel.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
             timerPillHeightConstraint?.constant = 54
         case .breaking:
@@ -379,6 +396,8 @@ final class ReminderWindowController: NSWindowController {
         switch displayMode {
         case .reminder:
             onWalk?()
+        case .preview:
+            closeReminder()
         case .breaking:
             onSkipBreak?()
         }
@@ -388,6 +407,8 @@ final class ReminderWindowController: NSWindowController {
         switch displayMode {
         case .reminder:
             onSnooze?()
+        case .preview:
+            closeReminder()
         case .breaking:
             onTemporaryWork?()
         }

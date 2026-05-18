@@ -320,7 +320,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         pauseItem.target = self
         menu.addItem(pauseItem)
 
-        add("立即发送提醒（测试）", action: #selector(sendNow))
+        if DeveloperMenuPolicy.shouldShowImmediateReminderTest {
+            add("立即发送提醒（测试）", action: #selector(sendNow))
+        }
         add("重置当前计时", action: #selector(resetCurrentTimer))
 
         menu.addItem(.separator())
@@ -652,7 +654,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         dashboardDetailLabel.stringValue = presentation.detail
         dashboardCountdownLabel.stringValue = presentation.countdownText
         dashboardTodayLabel.stringValue = presentation.todaySummary
-        let showRestButton = presentation.mode == .working
+        let showRestButton = presentation.showsRestButton
         dashboardRestButton.isHidden = !showRestButton
         dashboardRestButton.isEnabled = showRestButton
         applyDashboardTheme()
@@ -734,8 +736,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     }
 
     @objc func restNowFromMenu() {
-        guard !isPaused, appState == .counting else { return }
-        guard case .active = effectiveWorkScheduleState else { return }
+        guard MenuRestActionPolicy.canStartRest(
+            isPaused: isPaused,
+            appState: appState,
+            workScheduleState: effectiveWorkScheduleState
+        ) else { return }
         handleWalkNow()
         updateDisplay()
     }
@@ -845,6 +850,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
             controller.onOnboardingRequested = { [weak self] in
                 self?.showWelcome()
             }
+            controller.onReminderPreviewRequested = { [weak self] in
+                self?.previewReminderWindow()
+            }
             settingsWC = controller
         }
         if let tab {
@@ -919,6 +927,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
                 ? "Next mode change requires reset"
                 : "Position applies on next reminder"
         )
+        controller.show(on: targetScreenForReminder(), style: settings.reminderStyle)
+    }
+
+    func previewReminderWindow() {
+        let controller = reminderWindowController()
+        let message = String(format: settings.reminderBody, settings.workDurationMinutes)
+        controller.configurePreview(title: "提醒预览", message: message, snoozeTitle: "在忙，\(settings.snoozeDuration) 分钟后提醒我")
+        controller.setAccent(waiting: false, hint: "Preview reminder without changing timers")
         controller.show(on: targetScreenForReminder(), style: settings.reminderStyle)
     }
 

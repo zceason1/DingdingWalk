@@ -54,8 +54,8 @@ Choose the file for your Mac:
 
 | File | Device |
 | --- | --- |
-| `DingdingWalk-v1.0.0-arm64.dmg` | Apple Silicon Mac, such as M1/M2/M3/M4 |
-| `DingdingWalk-v1.0.0-x86_64.dmg` | Intel Mac |
+| `DingdingWalk-v1.1.0-arm64.dmg` | Apple Silicon Mac, such as M1/M2/M3/M4 |
+| `DingdingWalk-v1.1.0-x86_64.dmg` | Intel Mac |
 
 Open the `.dmg`, then move `DingdingWalk.app` to Applications or open it directly.
 

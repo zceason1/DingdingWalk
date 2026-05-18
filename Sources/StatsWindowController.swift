@@ -1,5 +1,24 @@
 import Cocoa
 
+func presentStatsResetConfirmation(from window: NSWindow?, onConfirm: @escaping () -> Void) {
+    let alert = NSAlert()
+    alert.messageText = "清空统计数据？"
+    alert.informativeText = "这会清除今日和历史统计记录，并从 0 重新开始计算。此操作无法撤销。"
+    alert.alertStyle = .warning
+    alert.addButton(withTitle: "清空")
+    alert.addButton(withTitle: "取消")
+
+    if let window {
+        alert.beginSheetModal(for: window) { response in
+            if response == .alertFirstButtonReturn {
+                onConfirm()
+            }
+        }
+    } else if alert.runModal() == .alertFirstButtonReturn {
+        onConfirm()
+    }
+}
+
 // MARK: - Bar Chart View
 
 class BarChartView: NSView {
@@ -76,6 +95,7 @@ class StatsWindowController: NSWindowController {
     private var responseLabel:   NSTextField!
     private var responseBar:     NSProgressIndicator!
     private var responseDesc:    NSTextField!
+    private var resetButton:     NSButton!
 
     convenience init() {
         let win = NSWindow(
@@ -89,6 +109,12 @@ class StatsWindowController: NSWindowController {
         win.center()
         self.init(window: win)
         buildUI()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(statsDidReset),
+            name: .dingdingWalkStatsDidReset,
+            object: nil
+        )
     }
 
     private func buildUI() {
@@ -174,6 +200,13 @@ class StatsWindowController: NSWindowController {
         chartTitle.translatesAutoresizingMaskIntoConstraints = false
         chartPanel.addSubview(chartTitle)
 
+        resetButton = NSButton(title: "清空统计...", target: self, action: #selector(confirmResetStats))
+        resetButton.bezelStyle = .rounded
+        resetButton.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        resetButton.translatesAutoresizingMaskIntoConstraints = false
+        resetButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 92).isActive = true
+        chartPanel.addSubview(resetButton)
+
         let chartSubtitle = label("更高的柱子表示当天完成了更多次起身活动。", size: 11, color: .tertiaryLabelColor)
         chartSubtitle.translatesAutoresizingMaskIntoConstraints = false
         chartPanel.addSubview(chartSubtitle)
@@ -230,6 +263,10 @@ class StatsWindowController: NSWindowController {
 
             chartTitle.topAnchor.constraint(equalTo: chartPanel.topAnchor, constant: 14),
             chartTitle.leadingAnchor.constraint(equalTo: chartPanel.leadingAnchor, constant: 16),
+            chartTitle.trailingAnchor.constraint(lessThanOrEqualTo: resetButton.leadingAnchor, constant: -10),
+
+            resetButton.centerYAnchor.constraint(equalTo: chartTitle.centerYAnchor),
+            resetButton.trailingAnchor.constraint(equalTo: chartPanel.trailingAnchor, constant: -16),
 
             chartSubtitle.topAnchor.constraint(equalTo: chartTitle.bottomAnchor, constant: 4),
             chartSubtitle.leadingAnchor.constraint(equalTo: chartPanel.leadingAnchor, constant: 16),
@@ -265,6 +302,17 @@ class StatsWindowController: NSWindowController {
         }
 
         chartView.data = s.recentDays(7)
+    }
+
+    @objc private func confirmResetStats() {
+        presentStatsResetConfirmation(from: window) { [weak self] in
+            StatsManager.shared.resetAll()
+            self?.refresh()
+        }
+    }
+
+    @objc private func statsDidReset() {
+        refresh()
     }
 
     override func showWindow(_ sender: Any?) {

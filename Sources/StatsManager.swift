@@ -1,5 +1,9 @@
 import Foundation
 
+extension Notification.Name {
+    static let dingdingWalkStatsDidReset = Notification.Name("DingdingWalkStatsDidReset")
+}
+
 struct DailyRecord: Codable {
     var date: String
     var standCount: Int          // 确认站立次数（所有来源）
@@ -45,6 +49,12 @@ class StatsManager {
 
     func recordWalkIntent() {
         mutate { $0.walkIntentCount += 1 }
+    }
+
+    func resetAll() {
+        records.removeAll()
+        save()
+        NotificationCenter.default.post(name: .dingdingWalkStatsDidReset, object: self)
     }
 
     // MARK: - Queries

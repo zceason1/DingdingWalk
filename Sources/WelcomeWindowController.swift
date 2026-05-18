@@ -8,6 +8,7 @@ final class WelcomeWindowController: NSWindowController {
         case workSchedule
         case quietAndDays
         case rhythm
+        case screenLock
         case summary
 
         var symbolName: String {
@@ -15,6 +16,7 @@ final class WelcomeWindowController: NSWindowController {
             case .workSchedule: return "sun.max.fill"
             case .quietAndDays: return "cup.and.saucer.fill"
             case .rhythm: return "metronome.fill"
+            case .screenLock: return "lock.display"
             case .summary: return "checkmark.seal.fill"
             }
         }
@@ -37,14 +39,21 @@ final class WelcomeWindowController: NSWindowController {
     private let workDurationValueLabel = NSTextField(labelWithString: "")
     private let breakDurationValueLabel = NSTextField(labelWithString: "")
     private let snoozeDurationValueLabel = NSTextField(labelWithString: "")
+    private let screenLockBehaviorControl = NSSegmentedControl(
+        labels: ScreenLockBehavior.allCases.map(\.title),
+        trackingMode: .selectOne,
+        target: nil,
+        action: nil
+    )
 
     private var weekdayButtons: [NSButton] = []
     private var selectedWorkdays: Set<WorkWeekday> = WorkScheduleConfiguration.doubleWeekendWorkdays
+    private var selectedScreenLockBehavior: ScreenLockBehavior = .smart
     private var currentStep: Step = .workSchedule
 
     convenience init() {
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 480, height: 430),
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 460),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -155,6 +164,11 @@ final class WelcomeWindowController: NSWindowController {
         configureSlider(workDurationSlider, action: #selector(changeRhythmSlider))
         configureSlider(breakDurationSlider, action: #selector(changeRhythmSlider))
         configureSlider(snoozeDurationSlider, action: #selector(changeRhythmSlider))
+        screenLockBehaviorControl.segmentStyle = .rounded
+        screenLockBehaviorControl.target = self
+        screenLockBehaviorControl.action = #selector(changeScreenLockBehavior(_:))
+        screenLockBehaviorControl.translatesAutoresizingMaskIntoConstraints = false
+        screenLockBehaviorControl.widthAnchor.constraint(equalToConstant: 370).isActive = true
         for label in [workDurationValueLabel, breakDurationValueLabel, snoozeDurationValueLabel] {
             label.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
             label.textColor = UITheme.success
@@ -188,6 +202,8 @@ final class WelcomeWindowController: NSWindowController {
         workDurationSlider.integerValue = settings.workDurationMinutes
         breakDurationSlider.integerValue = settings.breakDurationSeconds
         snoozeDurationSlider.integerValue = settings.snoozeDuration
+        selectedScreenLockBehavior = settings.screenLockBehavior
+        screenLockBehaviorControl.selectedSegment = selectedScreenLockBehavior.rawValue
         refreshRhythmValueLabels()
     }
 
@@ -203,17 +219,22 @@ final class WelcomeWindowController: NSWindowController {
             content = buildQuietAndDaysStep()
         case .rhythm:
             content = buildRhythmStep()
+        case .screenLock:
+            content = buildScreenLockStep()
         case .summary:
             content = buildSummaryStep()
         }
 
         content.translatesAutoresizingMaskIntoConstraints = false
         contentHost.addSubview(content)
+        let centerYConstraint = content.centerYAnchor.constraint(equalTo: contentHost.centerYAnchor)
+        centerYConstraint.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            content.topAnchor.constraint(equalTo: contentHost.topAnchor),
+            content.topAnchor.constraint(greaterThanOrEqualTo: contentHost.topAnchor),
             content.leadingAnchor.constraint(equalTo: contentHost.leadingAnchor),
             content.trailingAnchor.constraint(equalTo: contentHost.trailingAnchor),
-            content.bottomAnchor.constraint(equalTo: contentHost.bottomAnchor)
+            content.bottomAnchor.constraint(lessThanOrEqualTo: contentHost.bottomAnchor),
+            centerYConstraint
         ])
 
         backButton.isHidden = currentStep == .workSchedule
@@ -320,6 +341,18 @@ final class WelcomeWindowController: NSWindowController {
         return stack
     }
 
+    private func buildScreenLockStep() -> NSView {
+        screenLockBehaviorControl.selectedSegment = selectedScreenLockBehavior.rawValue
+        let stack = stepStack(
+            symbol: currentStep.symbolName,
+            title: "锁屏时怎么处理？",
+            subtitle: "默认智能处理，适合离开座位时顺手锁屏的使用方式。"
+        )
+        stack.addArrangedSubview(screenLockBehaviorControl)
+        stack.addArrangedSubview(screenLockInfoCard(for: selectedScreenLockBehavior))
+        return stack
+    }
+
     private func buildSummaryStep() -> NSView {
         let stack = stepStack(
             symbol: currentStep.symbolName,
@@ -330,7 +363,8 @@ final class WelcomeWindowController: NSWindowController {
             summaryRow(icon: "calendar", title: "工作日", value: weekdaySummary()),
             summaryRow(icon: "clock.fill", title: "工作时间", value: "\(TimePopoverButton.formatted(workStartPicker.time)) - \(TimePopoverButton.formatted(workEndPicker.time))"),
             summaryRow(icon: "moon.zzz.fill", title: "免提醒", value: "\(TimePopoverButton.formatted(lunchStartPicker.time)) - \(TimePopoverButton.formatted(lunchEndPicker.time))"),
-            summaryRow(icon: "metronome.fill", title: "提醒节奏", value: "\(workDurationSlider.integerValue) 分钟 / \(TimerRhythmValues.formattedBreakDuration(breakDurationSlider.integerValue))")
+            summaryRow(icon: "metronome.fill", title: "提醒节奏", value: "\(workDurationSlider.integerValue) 分钟 / \(TimerRhythmValues.formattedBreakDuration(breakDurationSlider.integerValue))"),
+            summaryRow(icon: "lock.display", title: "锁屏行为", value: selectedScreenLockBehavior.title)
         ]))
 
         let hint = label("以上设置之后可在「设置」里继续调整。", size: 12, weight: .regular, color: .tertiaryLabelColor)
@@ -345,6 +379,8 @@ final class WelcomeWindowController: NSWindowController {
         stack.alignment = .centerX
         stack.spacing = 12
         stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.setContentHuggingPriority(.required, for: .vertical)
+        stack.setContentCompressionResistancePriority(.required, for: .vertical)
 
         let icon = NSImageView()
         icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
@@ -376,8 +412,10 @@ final class WelcomeWindowController: NSWindowController {
         stack.orientation = .vertical
         stack.alignment = .width
         stack.spacing = 0
-        stack.edgeInsets = NSEdgeInsets(top: 4, left: 0, bottom: 4, right: 0)
+        stack.edgeInsets = NSEdgeInsets(top: 2, left: 0, bottom: 2, right: 0)
         stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.setContentHuggingPriority(.required, for: .vertical)
+        stack.setContentCompressionResistancePriority(.required, for: .vertical)
         stack.wantsLayer = true
         stack.layer?.backgroundColor = UITheme.panelFillStrong.cgColor
         stack.layer?.cornerRadius = 10
@@ -386,6 +424,8 @@ final class WelcomeWindowController: NSWindowController {
         stack.widthAnchor.constraint(equalToConstant: width).isActive = true
 
         for (index, row) in rows.enumerated() {
+            row.setContentHuggingPriority(.required, for: .vertical)
+            row.setContentCompressionResistancePriority(.required, for: .vertical)
             stack.addArrangedSubview(row)
             if index < rows.count - 1 {
                 stack.addArrangedSubview(separator())
@@ -450,6 +490,36 @@ final class WelcomeWindowController: NSWindowController {
         return view
     }
 
+    private func screenLockInfoCard(for behavior: ScreenLockBehavior) -> NSStackView {
+        let detailLabel = label(behavior.detail, size: 12, weight: .regular, color: .secondaryLabelColor)
+        detailLabel.alignment = .center
+        detailLabel.maximumNumberOfLines = 3
+        detailLabel.translatesAutoresizingMaskIntoConstraints = false
+        detailLabel.widthAnchor.constraint(equalToConstant: 320).isActive = true
+        return card(rows: [
+            summaryRow(icon: "lock.display", title: "当前选择", value: behavior.title),
+            centeredInfoRow(detailLabel)
+        ], width: 370)
+    }
+
+    private func centeredInfoRow(_ content: NSView) -> NSView {
+        let view = NSView()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        view.setContentHuggingPriority(.required, for: .vertical)
+        view.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        content.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(content)
+        NSLayoutConstraint.activate([
+            content.topAnchor.constraint(greaterThanOrEqualTo: view.topAnchor, constant: 8),
+            content.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 16),
+            content.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -16),
+            content.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -8),
+            content.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            content.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+        ])
+        return view
+    }
+
     private func summaryRow(icon: String, title: String, value: String) -> NSView {
         let valueLabel = label(value, size: 13, weight: .semibold, color: .labelColor, monospaced: true)
         valueLabel.alignment = .right
@@ -459,7 +529,9 @@ final class WelcomeWindowController: NSWindowController {
     private func row(icon: String, title: String, detail: String? = nil, control: NSView) -> NSView {
         let view = NSView()
         view.translatesAutoresizingMaskIntoConstraints = false
-        view.heightAnchor.constraint(greaterThanOrEqualToConstant: detail == nil ? 48 : 62).isActive = true
+        view.setContentHuggingPriority(.required, for: .vertical)
+        view.setContentCompressionResistancePriority(.required, for: .vertical)
+        view.heightAnchor.constraint(greaterThanOrEqualToConstant: detail == nil ? 36 : 54).isActive = true
 
         let iconView = NSImageView()
         iconView.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
@@ -491,12 +563,16 @@ final class WelcomeWindowController: NSWindowController {
             iconView.centerYAnchor.constraint(equalTo: view.centerYAnchor),
             iconView.widthAnchor.constraint(equalToConstant: 20),
             iconView.heightAnchor.constraint(equalToConstant: 20),
+            iconView.topAnchor.constraint(greaterThanOrEqualTo: view.topAnchor, constant: 8),
+            iconView.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -8),
 
             titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 10),
             titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: control.leadingAnchor, constant: -12),
 
             control.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
-            control.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+            control.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            control.topAnchor.constraint(greaterThanOrEqualTo: view.topAnchor, constant: 6),
+            control.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -6)
         ])
 
         if let detailLabel {
@@ -509,6 +585,10 @@ final class WelcomeWindowController: NSWindowController {
             ])
         } else {
             titleLabel.centerYAnchor.constraint(equalTo: view.centerYAnchor).isActive = true
+            NSLayoutConstraint.activate([
+                titleLabel.topAnchor.constraint(greaterThanOrEqualTo: view.topAnchor, constant: 8),
+                titleLabel.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -8)
+            ])
         }
         return view
     }
@@ -590,6 +670,12 @@ final class WelcomeWindowController: NSWindowController {
         refreshRhythmValueLabels()
     }
 
+    @objc private func changeScreenLockBehavior(_ sender: NSSegmentedControl) {
+        guard let behavior = ScreenLockBehavior(rawValue: sender.selectedSegment) else { return }
+        selectedScreenLockBehavior = behavior
+        renderCurrentStep()
+    }
+
     private func refreshWeekdayButtons() {
         for button in weekdayButtons {
             guard let weekday = WorkWeekday(rawValue: button.tag) else { continue }
@@ -632,7 +718,8 @@ final class WelcomeWindowController: NSWindowController {
             workdays: selectedWorkdays,
             workDurationMinutes: workDurationSlider.integerValue,
             breakDurationSeconds: breakDurationSlider.integerValue,
-            snoozeDurationMinutes: snoozeDurationSlider.integerValue
+            snoozeDurationMinutes: snoozeDurationSlider.integerValue,
+            screenLockBehavior: selectedScreenLockBehavior
         ).apply(to: settings)
     }
 

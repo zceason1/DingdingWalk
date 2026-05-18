@@ -52,8 +52,8 @@
 
 | 文件 | 适用设备 |
 | --- | --- |
-| `DingdingWalk-v1.1.0-arm64.dmg` | Apple Silicon Mac，M1/M2/M3/M4 等 |
-| `DingdingWalk-v1.1.0-x86_64.dmg` | Intel Mac |
+| `DingdingWalk-v1.2.0-arm64.dmg` | Apple Silicon Mac，M1/M2/M3/M4 等 |
+| `DingdingWalk-v1.2.0-x86_64.dmg` | Intel Mac |
 
 打开 `.dmg` 后，将 `DingdingWalk.app` 拖到 Applications/应用程序，或直接打开使用。
 
@@ -141,6 +141,10 @@ DingdingWalk 的设置和统计数据保存在你的 Mac 本地。项目不包�
 
 - 本项目与钉钉或 DingTalk 没有关联。
 - DingdingWalk 不是医疗产品，只是一个本地提醒工具，用来帮助减少长时间连续久坐。
+
+## 致谢
+
+- 中国节假日与调休数据刷新使用 [NateScarlet/holiday-cn](https://github.com/NateScarlet/holiday-cn) 提供的公开数据，通过 jsDelivr 和 GitHub raw 地址拉取，并缓存在本地。
 
 ## 反馈
 

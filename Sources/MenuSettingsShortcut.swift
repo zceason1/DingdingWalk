@@ -3,6 +3,7 @@ import Foundation
 enum MenuSettingsDestination {
     case general
     case reminder
+    case workArrangement
 }
 
 enum MenuSettingsShortcut {
@@ -12,6 +13,7 @@ enum MenuSettingsShortcut {
     case reminderPosition
     case displayScreen
     case fixedDisplayScreen
+    case workdayMode
 
     var destination: MenuSettingsDestination {
         switch self {
@@ -19,6 +21,12 @@ enum MenuSettingsShortcut {
             return .general
         case .retryCount, .reminderPosition, .displayScreen, .fixedDisplayScreen:
             return .reminder
+        case .workdayMode:
+            return .workArrangement
         }
+    }
+
+    var changesSettingImmediately: Bool {
+        false
     }
 }

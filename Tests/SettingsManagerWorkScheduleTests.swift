@@ -21,12 +21,31 @@ struct SettingsManagerWorkScheduleTests {
         assertCondition(manager.workdayModeEnabled == false, "bridge workday mode should default to false")
         assertCondition(manager.breakDurationSeconds == 60, "break duration should default independently from snooze duration")
         assertCondition(manager.snoozeDuration == 5, "snooze duration should keep its own default")
+        assertCondition(manager.screenLockBehavior == .smart, "screen lock behavior should default to smart handling")
+        assertCondition(manager.countScreenLockAsBreak == true, "screen lock should count as break by default once resting")
 
         manager.breakDurationSeconds = 180
         manager.snoozeDuration = 7
+        manager.screenLockBehavior = .countBreakOnly
         let durationReloaded = SettingsManager(defaults: defaults)
         assertCondition(durationReloaded.breakDurationSeconds == 180, "break duration should persist separately")
         assertCondition(durationReloaded.snoozeDuration == 7, "snooze duration should not be overwritten by break duration")
+        assertCondition(durationReloaded.screenLockBehavior == .countBreakOnly, "screen lock behavior should persist")
+        assertCondition(durationReloaded.resetOnScreenLock == false, "legacy reset flag should mirror behavior persistence")
+        assertCondition(durationReloaded.countScreenLockAsBreak == true, "legacy break flag should mirror behavior persistence")
+
+        let legacySuiteName = "SettingsManagerWorkScheduleTests.legacy"
+        guard let legacyDefaults = UserDefaults(suiteName: legacySuiteName) else {
+            fatalError("Could not create legacy suite")
+        }
+        legacyDefaults.removePersistentDomain(forName: legacySuiteName)
+        legacyDefaults.set(true, forKey: "resetOnScreenLock")
+        legacyDefaults.set(false, forKey: "countScreenLockAsBreak")
+        let legacyLockReloaded = SettingsManager(defaults: legacyDefaults)
+        assertCondition(
+            legacyLockReloaded.screenLockBehavior == .resetWorkOnly,
+            "legacy two-flag screen-lock settings should map to the matching behavior"
+        )
 
         defaults.set(true, forKey: "workdayModeEnabled")
         let legacyReloaded = SettingsManager(defaults: defaults)

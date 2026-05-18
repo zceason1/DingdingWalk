@@ -37,6 +37,7 @@ SOURCES=(
     "$SRC/TimerProgressPolicy.swift"
     "$SRC/HolidayRefreshPolicy.swift"
     "$SRC/DeveloperMenuPolicy.swift"
+    "$SRC/ScreenLockBehavior.swift"
     "$SRC/ScreenLockResetPolicy.swift"
     "$SRC/BreakWindowPresentation.swift"
     "$SRC/SettingsChangePolicy.swift"

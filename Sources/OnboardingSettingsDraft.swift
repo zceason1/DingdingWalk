@@ -9,6 +9,7 @@ struct OnboardingSettingsDraft {
     var workDurationMinutes: Int
     var breakDurationSeconds: Int
     var snoozeDurationMinutes: Int
+    var screenLockBehavior: ScreenLockBehavior
 
     static let defaultValue = OnboardingSettingsDraft(
         workStart: TimeOfDay(hour: 9, minute: 0),
@@ -18,13 +19,15 @@ struct OnboardingSettingsDraft {
         workdays: WorkScheduleConfiguration.doubleWeekendWorkdays,
         workDurationMinutes: 45,
         breakDurationSeconds: 60,
-        snoozeDurationMinutes: 5
+        snoozeDurationMinutes: 5,
+        screenLockBehavior: .smart
     )
 
     func apply(to settings: SettingsManager, anchorDate: Date = Date()) {
         settings.workDurationMinutes = TimerRhythmScale.work.snappedValue(for: workDurationMinutes)
         settings.breakDurationSeconds = TimerRhythmScale.breakDuration.snappedValue(for: breakDurationSeconds)
         settings.snoozeDuration = TimerRhythmScale.snooze.snappedValue(for: snoozeDurationMinutes)
+        settings.screenLockBehavior = screenLockBehavior
         settings.timerRhythmMode = .custom
         settings.customTimerRhythmValues = TimerRhythmValues(
             workMinutes: settings.workDurationMinutes,

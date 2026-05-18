@@ -57,7 +57,12 @@ final class SettingsWindowController: NSWindowController {
         target: nil,
         action: nil
     )
-    private let screenLockResetToggle = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    private let screenLockBehaviorControl = NSSegmentedControl(
+        labels: ScreenLockBehavior.allCases.map(\.title),
+        trackingMode: .selectOne,
+        target: nil,
+        action: nil
+    )
     private let workdayToggle = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let reminderStylePopup = NSPopUpButton()
     private let screenModePopup = NSPopUpButton()
@@ -228,11 +233,11 @@ final class SettingsWindowController: NSWindowController {
         configureRhythmValueField(breakDurationField, placeholder: "1 分钟")
         configureRhythmValueField(snoozeDurationField, placeholder: "5 分钟")
 
-        screenLockResetToggle.target = self
-        screenLockResetToggle.action = #selector(toggleScreenLockReset)
-        screenLockResetToggle.translatesAutoresizingMaskIntoConstraints = false
-        screenLockResetToggle.widthAnchor.constraint(equalToConstant: 18).isActive = true
-        screenLockResetToggle.heightAnchor.constraint(equalToConstant: 18).isActive = true
+        screenLockBehaviorControl.segmentStyle = .rounded
+        screenLockBehaviorControl.target = self
+        screenLockBehaviorControl.action = #selector(changeScreenLockBehavior(_:))
+        screenLockBehaviorControl.translatesAutoresizingMaskIntoConstraints = false
+        screenLockBehaviorControl.widthAnchor.constraint(equalToConstant: 340).isActive = true
 
         configureRhythmSlider(
             workDurationSlider,
@@ -359,7 +364,7 @@ final class SettingsWindowController: NSWindowController {
         customDurationField.stringValue = TimerRhythmValues.formattedMinuteDuration(settings.workDurationMinutes)
         breakDurationField.stringValue = TimerRhythmValues.formattedBreakDuration(settings.breakDurationSeconds)
         snoozeDurationField.stringValue = TimerRhythmValues.formattedMinuteDuration(settings.snoozeDuration)
-        screenLockResetToggle.state = settings.resetOnScreenLock ? .on : .off
+        screenLockBehaviorControl.selectedSegment = settings.screenLockBehavior.rawValue
         syncTimerRhythmPresetControl()
         workdayToggle.state = scheduleConfiguration.workdayModeEnabled ? .on : .off
         workHoursToggle.state = scheduleConfiguration.workHoursEnabled ? .on : .off
@@ -592,9 +597,9 @@ final class SettingsWindowController: NSWindowController {
         appendSectionContent(
             makeRow(
                 icon: "lock.display",
-                title: "锁屏后重置计时",
-                detail: "锁屏超过 10 秒后解锁，自动重新开始计时",
-                control: screenLockResetToggle
+                title: "锁屏行为",
+                detail: settings.screenLockBehavior.detail,
+                control: screenLockBehaviorControl
             ),
             to: card
         )
@@ -1775,9 +1780,13 @@ final class SettingsWindowController: NSWindowController {
         }
     }
 
-    @objc private func toggleScreenLockReset() {
-        settings.resetOnScreenLock = screenLockResetToggle.state == .on
+    @objc private func changeScreenLockBehavior(_ sender: NSSegmentedControl) {
+        guard let behavior = ScreenLockBehavior(rawValue: sender.selectedSegment) else { return }
+        settings.screenLockBehavior = behavior
         onSettingsChanged?()
+        if selectedTab == .general {
+            rebuildContent(preserveScroll: true)
+        }
     }
 
     @objc private func enableTemporaryRunToday() {

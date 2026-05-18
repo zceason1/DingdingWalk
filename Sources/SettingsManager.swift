@@ -19,7 +19,9 @@ final class SettingsManager {
         static let temporaryRunDayKey = "temporaryRunDayKey"
         static let reminderBody = "reminderBody"
         static let selectedSound = "selectedSound"
+        static let screenLockBehavior = "screenLockBehavior"
         static let resetOnScreenLock = "resetOnScreenLock"
+        static let countScreenLockAsBreak = "countScreenLockAsBreak"
         static let hasLaunchedBefore = "hasLaunchedBefore"
     }
 
@@ -190,19 +192,61 @@ final class SettingsManager {
         set { defaults.set(newValue, forKey: Keys.selectedSound) }
     }
 
-    // 锁屏超过 10 秒后解锁，自动重新开始计时
-    var resetOnScreenLock: Bool {
+    var screenLockBehavior: ScreenLockBehavior {
         get {
-            guard defaults.object(forKey: Keys.resetOnScreenLock) != nil else { return true }
-            return defaults.bool(forKey: Keys.resetOnScreenLock)
+            if defaults.object(forKey: Keys.screenLockBehavior) != nil,
+               let behavior = ScreenLockBehavior(rawValue: defaults.integer(forKey: Keys.screenLockBehavior)) {
+                return behavior
+            }
+            return ScreenLockBehavior.from(
+                resetOnScreenLock: legacyResetOnScreenLock,
+                countScreenLockAsBreak: legacyCountScreenLockAsBreak
+            )
         }
-        set { defaults.set(newValue, forKey: Keys.resetOnScreenLock) }
+        set {
+            defaults.set(newValue.rawValue, forKey: Keys.screenLockBehavior)
+            defaults.set(newValue.resetsWorkTimer, forKey: Keys.resetOnScreenLock)
+            defaults.set(newValue.countsLockedBreak, forKey: Keys.countScreenLockAsBreak)
+        }
+    }
+
+    // 兼容旧版本的两个锁屏开关；新版本以 screenLockBehavior 为准。
+    var resetOnScreenLock: Bool {
+        get { screenLockBehavior.resetsWorkTimer }
+        set {
+            screenLockBehavior = ScreenLockBehavior.from(
+                resetOnScreenLock: newValue,
+                countScreenLockAsBreak: countScreenLockAsBreak
+            )
+        }
+    }
+
+    var countScreenLockAsBreak: Bool {
+        get { screenLockBehavior.countsLockedBreak }
+        set {
+            screenLockBehavior = ScreenLockBehavior.from(
+                resetOnScreenLock: resetOnScreenLock,
+                countScreenLockAsBreak: newValue
+            )
+        }
     }
 
     // 首次启动
     var hasLaunchedBefore: Bool {
         get { defaults.bool(forKey: Keys.hasLaunchedBefore) }
         set { defaults.set(newValue, forKey: Keys.hasLaunchedBefore) }
+    }
+}
+
+private extension SettingsManager {
+    var legacyResetOnScreenLock: Bool {
+        guard defaults.object(forKey: Keys.resetOnScreenLock) != nil else { return true }
+        return defaults.bool(forKey: Keys.resetOnScreenLock)
+    }
+
+    var legacyCountScreenLockAsBreak: Bool {
+        guard defaults.object(forKey: Keys.countScreenLockAsBreak) != nil else { return true }
+        return defaults.bool(forKey: Keys.countScreenLockAsBreak)
     }
 }
 

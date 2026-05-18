@@ -75,6 +75,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     var snoozeMenuItem: NSMenuItem!
     var retryMenuItem:  NSMenuItem!
     var screenLockedAt: Date?
+    var screenLockPhase: WalkState?
     var lastHolidayAutoRefreshYear: Int?
 
     var tickTimer: Timer?
@@ -311,7 +312,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         retryMenuItem.target = self
         menu.addItem(retryMenuItem)
 
-        workdayModeItem = NSMenuItem(title: "仅在中国法定工作日提醒", action: #selector(toggleWorkdayMode), keyEquivalent: "")
+        workdayModeItem = NSMenuItem(title: "仅在中国法定工作日提醒", action: #selector(showWorkdayModeSettings), keyEquivalent: "")
         workdayModeItem.target = self
         workdayModeItem.state = settings.workdayModeEnabled ? .on : .off
         menu.addItem(workdayModeItem)
@@ -717,12 +718,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         openSettings(for: .retryCount)
     }
 
-    @objc func toggleWorkdayMode() {
-        settings.workdayModeEnabled.toggle()
-        workdayModeItem.state = settings.workdayModeEnabled ? .on : .off
-        refreshWorkSchedule(force: true)
-        settingsWC?.showWindow(nil)
-        updateDisplay()
+    @objc func showWorkdayModeSettings() {
+        openSettings(for: .workdayMode)
     }
 
     @objc func resetCurrentTimer() {
@@ -868,6 +865,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
             openSettings(tab: .general)
         case .reminder:
             openSettings(tab: .reminder)
+        case .workArrangement:
+            openSettings(tab: .workArrangement)
         }
     }
 
@@ -997,15 +996,36 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 
     @objc func handleScreenLockedNotification(_ notification: Notification) {
         screenLockedAt = Date()
+        screenLockPhase = appState
     }
 
     @objc func handleScreenUnlockedNotification(_ notification: Notification) {
         guard let lockedAt = screenLockedAt else { return }
+        let phaseAtLock = screenLockPhase ?? appState
         screenLockedAt = nil
+        screenLockPhase = nil
         let elapsed = Date().timeIntervalSince(lockedAt)
+        if ScreenLockResetPolicy.shouldCountLockedTimeAsBreak(
+            elapsedSeconds: elapsed,
+            behavior: settings.screenLockBehavior,
+            phaseAtLock: phaseAtLock
+        ) {
+            breakRemainingSeconds = ScreenLockResetPolicy.breakSecondsRemainingAfterUnlock(
+                currentRemainingSeconds: breakRemainingSeconds,
+                elapsedSeconds: elapsed
+            )
+            if breakRemainingSeconds <= 0 {
+                completeBreak()
+            } else {
+                updateDisplay()
+            }
+            refreshWorkSchedule(force: true)
+            return
+        }
+
         guard ScreenLockResetPolicy.shouldResetTimer(
             elapsedSeconds: elapsed,
-            resetEnabled: settings.resetOnScreenLock,
+            behavior: settings.screenLockBehavior,
             isManuallyPaused: isPaused
         ) else { return }
 

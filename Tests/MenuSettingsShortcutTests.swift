@@ -34,6 +34,14 @@ struct MenuSettingsShortcutTests {
             MenuSettingsShortcut.fixedDisplayScreen.destination == .reminder,
             "fixed display screen menu item should open the reminder settings page"
         )
+        assertCondition(
+            MenuSettingsShortcut.workdayMode.destination == .workArrangement,
+            "workday mode menu item should open the work arrangement settings page"
+        )
+        assertCondition(
+            !MenuSettingsShortcut.workdayMode.changesSettingImmediately,
+            "workday mode menu item should only navigate and leave state changes to the settings page"
+        )
 
         print("MenuSettingsShortcutTests passed")
     }

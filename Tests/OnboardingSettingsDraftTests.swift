@@ -27,7 +27,8 @@ struct OnboardingSettingsDraftTests {
             workdays: [.monday, .wednesday, .friday],
             workDurationMinutes: 47,
             breakDurationSeconds: 125,
-            snoozeDurationMinutes: 8
+            snoozeDurationMinutes: 8,
+            screenLockBehavior: .countBreakOnly
         ).apply(to: manager, anchorDate: anchorDate)
 
         let reloaded = SettingsManager(defaults: defaults)
@@ -37,6 +38,7 @@ struct OnboardingSettingsDraftTests {
         assertCondition(reloaded.breakDurationSeconds == 130, "onboarding should snap break duration to scale")
         assertCondition(reloaded.snoozeDuration == 8, "onboarding should persist snooze duration")
         assertCondition(reloaded.timerRhythmMode == .custom, "onboarding rhythm should be stored as custom")
+        assertCondition(reloaded.screenLockBehavior == .countBreakOnly, "onboarding should persist lock-screen behavior")
         assertCondition(configuration.workHoursEnabled, "onboarding should enable work hours")
         assertCondition(configuration.defaultRange == TimeRange(start: TimeOfDay(hour: 10, minute: 0), end: TimeOfDay(hour: 19, minute: 30)), "onboarding should persist work range")
         assertCondition(configuration.manualWorkdays == [.monday, .wednesday, .friday], "onboarding should persist selected weekdays")

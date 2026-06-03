@@ -134,6 +134,10 @@ struct TimerRhythmScale {
         referenceTicks.map(labelFormatter)
     }
 
+    var boundaryTickLabels: [String] {
+        [labelFormatter(minimum), labelFormatter(maximum)]
+    }
+
     func snappedValue(for rawValue: Int) -> Int {
         let clamped = min(max(rawValue, minimum), maximum)
         let offset = clamped - minimum

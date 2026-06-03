@@ -566,7 +566,7 @@ final class SettingsWindowController: NSWindowController {
                 detail: "调整后立即保存，必要时提示是否重置倒计时",
                 valueField: customDurationField,
                 slider: workDurationSlider,
-                tickLabels: TimerRhythmScale.work.tickLabels
+                boundaryLabels: TimerRhythmScale.work.boundaryTickLabels
             )
             appendSectionContent(durationRow, to: card)
 
@@ -576,7 +576,7 @@ final class SettingsWindowController: NSWindowController {
                 detail: "调整后立即保存，用于休息中的倒计时",
                 valueField: breakDurationField,
                 slider: breakDurationSlider,
-                tickLabels: TimerRhythmScale.breakDuration.tickLabels
+                boundaryLabels: TimerRhythmScale.breakDuration.boundaryTickLabels
             )
             appendSectionContent(breakRow, to: card)
 
@@ -586,7 +586,7 @@ final class SettingsWindowController: NSWindowController {
                 detail: "调整后立即保存，用于“临时工作”和“稍后提醒”",
                 valueField: snoozeDurationField,
                 slider: snoozeDurationSlider,
-                tickLabels: TimerRhythmScale.snooze.tickLabels
+                boundaryLabels: TimerRhythmScale.snooze.boundaryTickLabels
             )
             appendSectionContent(snoozeRow, to: card)
 
@@ -630,7 +630,7 @@ final class SettingsWindowController: NSWindowController {
         detail: String,
         valueField: NSTextField,
         slider: NSSlider,
-        tickLabels: [String]
+        boundaryLabels: [String]
     ) -> NSView {
         let row = NSView()
         row.translatesAutoresizingMaskIntoConstraints = false
@@ -658,12 +658,12 @@ final class SettingsWindowController: NSWindowController {
         let tickRow = NSStackView()
         tickRow.orientation = .horizontal
         tickRow.alignment = .centerY
-        tickRow.distribution = .equalSpacing
+        tickRow.distribution = .fillEqually
         tickRow.translatesAutoresizingMaskIntoConstraints = false
         tickRow.widthAnchor.constraint(equalToConstant: Self.rhythmSliderWidth).isActive = true
-        for text in tickLabels {
+        for text in boundaryLabels {
             let tickLabel = label(text, size: 10, weight: .medium, color: .tertiaryLabelColor)
-            tickLabel.alignment = .center
+            tickLabel.alignment = text == boundaryLabels.first ? .left : .right
             tickLabel.translatesAutoresizingMaskIntoConstraints = false
             tickRow.addArrangedSubview(tickLabel)
         }

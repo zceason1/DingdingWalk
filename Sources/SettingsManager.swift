@@ -23,6 +23,11 @@ final class SettingsManager {
         static let resetOnScreenLock = "resetOnScreenLock"
         static let countScreenLockAsBreak = "countScreenLockAsBreak"
         static let hasLaunchedBefore = "hasLaunchedBefore"
+        static let ntfyEnabled = "ntfyEnabled"
+        static let ntfyTopic = "ntfyTopic"
+        static let ntfyServer = "ntfyServer"
+        static let ntfyMessage = "ntfyMessage"
+        static let ntfyPriority = "ntfyPriority"
     }
 
     private let defaults: UserDefaults
@@ -235,6 +240,51 @@ final class SettingsManager {
     var hasLaunchedBefore: Bool {
         get { defaults.bool(forKey: Keys.hasLaunchedBefore) }
         set { defaults.set(newValue, forKey: Keys.hasLaunchedBefore) }
+    }
+
+    // MARK: - ntfy 手机推送
+
+    // 手机推送总开关，默认关闭，关闭时不发任何网络请求
+    var ntfyEnabled: Bool {
+        get { defaults.bool(forKey: Keys.ntfyEnabled) }
+        set { defaults.set(newValue, forKey: Keys.ntfyEnabled) }
+    }
+
+    // 专属频道（topic）：为空时懒生成一个随机值并写回，生成后固定不变
+    var ntfyTopic: String {
+        get {
+            if let existing = defaults.string(forKey: Keys.ntfyTopic), !existing.isEmpty {
+                return existing
+            }
+            let generated = NtfyPusher.generateTopic()
+            defaults.set(generated, forKey: Keys.ntfyTopic)
+            return generated
+        }
+        set { defaults.set(newValue, forKey: Keys.ntfyTopic) }
+    }
+
+    // 服务器地址，默认官方 ntfy.sh，自托管可改
+    var ntfyServer: String {
+        get {
+            let value = defaults.string(forKey: Keys.ntfyServer) ?? NtfyPusher.defaultServer
+            return value.isEmpty ? NtfyPusher.defaultServer : value
+        }
+        set { defaults.set(newValue, forKey: Keys.ntfyServer) }
+    }
+
+    // 推送内容，支持 %d 占位符插入已坐分钟数
+    var ntfyMessage: String {
+        get { defaults.string(forKey: Keys.ntfyMessage) ?? "起来走走吧！🚶" }
+        set { defaults.set(newValue, forKey: Keys.ntfyMessage) }
+    }
+
+    // 推送优先级（1-5，默认 3）
+    var ntfyPriority: Int {
+        get {
+            guard defaults.object(forKey: Keys.ntfyPriority) != nil else { return 3 }
+            return min(max(defaults.integer(forKey: Keys.ntfyPriority), 1), 5)
+        }
+        set { defaults.set(min(max(newValue, 1), 5), forKey: Keys.ntfyPriority) }
     }
 }
 

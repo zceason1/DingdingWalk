@@ -42,6 +42,7 @@ English | [简体中文](README.zh-CN.md)
 | China holiday data | Can refresh public holiday data and cache it locally. |
 | Multi-display support | Lets reminders follow the active display or use a fixed display. |
 | Local statistics | Tracks reminders, completed breaks, stand duration, and response rate locally. |
+| Phone push (optional) | Optionally mirrors reminders to your phone via [ntfy](https://ntfy.sh); off by default, editable channel, QR pairing. |
 | Universal build | Supports both Apple Silicon and Intel Mac. |
 
 ## Install
@@ -147,6 +148,7 @@ See [PRIVACY.md](PRIVACY.md).
 ## Credits
 
 - China holiday and makeup workday refresh uses public data from [NateScarlet/holiday-cn](https://github.com/NateScarlet/holiday-cn), fetched through jsDelivr and GitHub raw endpoints and cached locally.
+- Optional phone push is powered by [ntfy](https://ntfy.sh) ([binwiederhier/ntfy](https://github.com/binwiederhier/ntfy)), a simple open-source pub-sub notification service.
 
 ## Feedback
 

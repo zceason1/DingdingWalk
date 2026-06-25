@@ -40,6 +40,18 @@ https://raw.githubusercontent.com/NateScarlet/holiday-cn/master/
 
 If the refresh fails, DingdingWalk continues using built-in or previously cached holiday data when available.
 
+## Phone Push (ntfy, optional, off by default)
+
+DingdingWalk offers an optional "Phone Push" feature built on the open-source push service [ntfy](https://ntfy.sh). This feature is **off by default**; while it is off, no related network requests are sent.
+
+When enabled:
+
+- The app generates a random, hard-to-guess channel name (topic) for you and connects to the official `https://ntfy.sh` server by default. You can switch to a self-hosted server in advanced settings.
+- Each time a reminder fires, the app sends an HTTP request to `{server}/{your-topic}`. **The reminder text is relayed through that server** and pushed to any phone subscribed to your topic.
+- The topic name acts as the access credential — do not share it publicly.
+
+If you would rather your reminder text not pass through a third-party server, keep this feature off or point it at your own self-hosted ntfy server in advanced settings.
+
 ## Notifications
 
 DingdingWalk requests macOS notification permission so it can show break reminders.

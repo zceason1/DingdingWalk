@@ -42,6 +42,7 @@
 | 中国节假日数据 | 支持刷新公开节假日数据，并缓存在本地。 |
 | 多屏支持 | 提醒窗口可跟随当前屏幕，也可以固定到指定屏幕。 |
 | 本地统计 | 本地记录提醒次数、完成休息次数、站立时长和响应率。 |
+| 手机推送（可选） | 可选通过 [ntfy](https://ntfy.sh) 把提醒同步推送到手机；默认关闭，频道可编辑，支持扫码配对。 |
 | Universal 构建 | 同时支持 Apple Silicon 和 Intel Mac。 |
 
 ## 安装
@@ -145,6 +146,7 @@ DingdingWalk 的设置和统计数据保存在你的 Mac 本地。项目不包�
 ## 致谢
 
 - 中国节假日与调休数据刷新使用 [NateScarlet/holiday-cn](https://github.com/NateScarlet/holiday-cn) 提供的公开数据，通过 jsDelivr 和 GitHub raw 地址拉取，并缓存在本地。
+- 可选的手机推送由 [ntfy](https://ntfy.sh)（[binwiederhier/ntfy](https://github.com/binwiederhier/ntfy)）提供支持，这是一个简单的开源发布/订阅通知服务。
 
 ## 反馈
 

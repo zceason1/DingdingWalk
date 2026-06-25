@@ -15,6 +15,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     let idle     = IdleDetector.shared
     let workdayCalendar = ChinaWorkdayCalendar()
     let holidayDataStore = ChinaHolidayDataStore()
+    let ntfyPusher = NtfyPusher()
 
     // MARK: State Machine
     var cycle = BreakCycle()
@@ -927,6 +928,21 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
                 : "Position applies on next reminder"
         )
         controller.show(on: targetScreenForReminder(), style: settings.reminderStyle)
+
+        if settings.ntfyEnabled {
+            let pushTitle = "DingdingWalk"
+            let pushBody = String(format: settings.ntfyMessage, settings.workDurationMinutes)
+            let pusher = ntfyPusher
+            let server = settings.ntfyServer
+            let topic = settings.ntfyTopic
+            let priority = settings.ntfyPriority
+            Task {
+                try? await pusher.push(
+                    server: server, topic: topic,
+                    title: pushTitle, body: pushBody, priority: priority
+                )
+            }
+        }
     }
 
     func previewReminderWindow() {

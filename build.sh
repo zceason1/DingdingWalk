@@ -26,6 +26,7 @@ SRC="$(dirname "$0")/Sources"
 SOURCES=(
     "$SRC/ChinaWorkdayCalendar.swift"
     "$SRC/ChinaHolidayDataStore.swift"
+    "$SRC/NtfyPusher.swift"
     "$SRC/UITheme.swift"
     "$SRC/SettingsManager.swift"
     "$SRC/StatsManager.swift"
@@ -67,6 +68,7 @@ for arch in arm64 x86_64; do
         -framework Cocoa \
         -framework UserNotifications \
         -framework CoreGraphics \
+        -framework CoreImage \
         -target "$arch-apple-macosx$MACOS_DEPLOYMENT_TARGET"
 done
 

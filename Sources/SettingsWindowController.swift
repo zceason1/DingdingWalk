@@ -1,4 +1,5 @@
 import Cocoa
+import CoreImage
 
 enum SettingsTab: Int {
     case stats = 0
@@ -78,6 +79,14 @@ final class SettingsWindowController: NSWindowController {
     private let workHoursToggle = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let defaultWorkStartPicker = TimePopoverButton(time: TimeOfDay(hour: 9, minute: 0))
     private let defaultWorkEndPicker = TimePopoverButton(time: TimeOfDay(hour: 18, minute: 0))
+
+    private let ntfyToggle = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    private let ntfyTopicField = NSTextField(string: "")
+    private let ntfyMessageField = NSTextField(string: "")
+    private let ntfyServerField = NSTextField(string: "")
+    private let ntfyPriorityPopup = NSPopUpButton()
+    private let ntfyPusher = NtfyPusher()
+    private var ntfyAdvancedExpanded = false
 
     private var selectedTab: SettingsTab = .stats
     private var activeSheetController: NSWindowController?
@@ -749,6 +758,7 @@ final class SettingsWindowController: NSWindowController {
         appendSectionContent(previewRow, to: card)
 
         addContentView(card)
+        addContentView(buildNtfyCard())
     }
 
     private func buildWorkArrangementTab() {
@@ -778,6 +788,391 @@ final class SettingsWindowController: NSWindowController {
         )
         appendSectionContent(onboardingRow, to: card)
         addContentView(card)
+    }
+
+    // MARK: - 手机推送（ntfy）
+
+    private func buildNtfyCard() -> NSView {
+        let card = makeSectionCard(
+            title: "手机推送",
+            description: "提醒站立时，顺手推一条到手机。基于 ntfy，免注册。"
+        )
+
+        ntfyToggle.state = settings.ntfyEnabled ? .on : .off
+        ntfyToggle.target = self
+        ntfyToggle.action = #selector(toggleNtfyEnabled)
+        ntfyToggle.translatesAutoresizingMaskIntoConstraints = false
+        ntfyToggle.widthAnchor.constraint(equalToConstant: 18).isActive = true
+        ntfyToggle.heightAnchor.constraint(equalToConstant: 18).isActive = true
+
+        let toggleRow = makeRow(
+            icon: "iphone.radiowaves.left.and.right",
+            title: "推送到手机",
+            detail: settings.ntfyEnabled ? "提醒触发时，同时推送到手机" : "关闭时不会发送任何网络请求",
+            control: ntfyToggle
+        )
+        appendSectionContent(toggleRow, to: card)
+
+        if settings.ntfyEnabled {
+            appendSectionContent(makeNtfyPairingPanel(), to: card)
+            appendSectionContent(makeNtfyMessagePanel(), to: card)
+            appendSectionContent(makeNtfyAdvancedPanel(), to: card)
+        }
+
+        return card
+    }
+
+    private func makeNtfyPairingPanel() -> NSView {
+        let panel = makeNtfyPanel()
+
+        let qrView = NSImageView()
+        qrView.translatesAutoresizingMaskIntoConstraints = false
+        qrView.imageScaling = .scaleProportionallyUpOrDown
+        qrView.wantsLayer = true
+        qrView.layer?.backgroundColor = NSColor.white.cgColor
+        qrView.layer?.cornerRadius = 8
+        qrView.image = makeQRImage(
+            from: NtfyPusher.qrPayload(server: settings.ntfyServer, topic: settings.ntfyTopic),
+            size: 132
+        )
+        panel.addSubview(qrView)
+
+        let steps = label(
+            "① 手机安装 ntfy App（App Store / Google Play）\n② 用手机扫描左侧二维码，订阅你的频道\n③ 完成，提醒会同时推到手机",
+            size: 12, weight: .regular, color: .labelColor
+        )
+        steps.maximumNumberOfLines = 0
+        steps.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(steps)
+
+        let channelTitle = label("你的专属频道", size: 11, weight: .medium, color: .secondaryLabelColor)
+        channelTitle.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(channelTitle)
+
+        ntfyTopicField.stringValue = settings.ntfyTopic
+        ntfyTopicField.isEditable = true
+        ntfyTopicField.isSelectable = true
+        ntfyTopicField.isBordered = true
+        ntfyTopicField.bezelStyle = .roundedBezel
+        ntfyTopicField.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        ntfyTopicField.placeholderString = NtfyPusher.topicPrefix + "..."
+        ntfyTopicField.target = self
+        ntfyTopicField.action = #selector(commitNtfyTopic)
+        ntfyTopicField.cell?.sendsActionOnEndEditing = true
+        ntfyTopicField.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(ntfyTopicField)
+
+        let buttonStack = NSStackView()
+        buttonStack.orientation = .horizontal
+        buttonStack.spacing = 6
+        buttonStack.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(buttonStack)
+
+        let randomButton = NSButton(title: "随机", target: self, action: #selector(regenerateNtfyTopic))
+        randomButton.bezelStyle = .rounded
+        randomButton.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        buttonStack.addArrangedSubview(randomButton)
+
+        let copyButton = NSButton(title: "复制", target: self, action: #selector(copyNtfyTopic))
+        copyButton.bezelStyle = .rounded
+        copyButton.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        buttonStack.addArrangedSubview(copyButton)
+
+        let hint = label("可直接编辑频道名，或点「随机」生成。改完手机需订阅同名频道（建议扫码免手抄）。", size: 11, weight: .regular, color: .secondaryLabelColor)
+        hint.maximumNumberOfLines = 0
+        hint.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(hint)
+
+        let downloadLink = NSButton(title: "没有 App？获取 ntfy 客户端", target: self, action: #selector(openNtfyDownloadPage))
+        downloadLink.isBordered = false
+        downloadLink.bezelStyle = .inline
+        downloadLink.contentTintColor = .linkColor
+        downloadLink.font = NSFont.systemFont(ofSize: 11, weight: .regular)
+        downloadLink.setButtonType(.momentaryChange)
+        downloadLink.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(downloadLink)
+
+        let testButton = NSButton(title: "发送测试推送", target: self, action: #selector(sendNtfyTest))
+        testButton.bezelStyle = .rounded
+        testButton.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        testButton.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(testButton)
+
+        NSLayoutConstraint.activate([
+            qrView.topAnchor.constraint(equalTo: panel.topAnchor, constant: 16),
+            qrView.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 16),
+            qrView.widthAnchor.constraint(equalToConstant: 132),
+            qrView.heightAnchor.constraint(equalToConstant: 132),
+
+            testButton.topAnchor.constraint(equalTo: qrView.bottomAnchor, constant: 12),
+            testButton.centerXAnchor.constraint(equalTo: qrView.centerXAnchor),
+            testButton.bottomAnchor.constraint(lessThanOrEqualTo: panel.bottomAnchor, constant: -16),
+
+            steps.topAnchor.constraint(equalTo: panel.topAnchor, constant: 16),
+            steps.leadingAnchor.constraint(equalTo: qrView.trailingAnchor, constant: 18),
+            steps.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -16),
+
+            channelTitle.topAnchor.constraint(equalTo: steps.bottomAnchor, constant: 12),
+            channelTitle.leadingAnchor.constraint(equalTo: steps.leadingAnchor),
+
+            ntfyTopicField.topAnchor.constraint(equalTo: channelTitle.bottomAnchor, constant: 4),
+            ntfyTopicField.leadingAnchor.constraint(equalTo: steps.leadingAnchor),
+            ntfyTopicField.heightAnchor.constraint(equalToConstant: 24),
+
+            buttonStack.centerYAnchor.constraint(equalTo: ntfyTopicField.centerYAnchor),
+            buttonStack.leadingAnchor.constraint(equalTo: ntfyTopicField.trailingAnchor, constant: 8),
+            buttonStack.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -16),
+
+            hint.topAnchor.constraint(equalTo: ntfyTopicField.bottomAnchor, constant: 8),
+            hint.leadingAnchor.constraint(equalTo: steps.leadingAnchor),
+            hint.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -16),
+
+            downloadLink.topAnchor.constraint(equalTo: hint.bottomAnchor, constant: 6),
+            downloadLink.leadingAnchor.constraint(equalTo: steps.leadingAnchor),
+            downloadLink.trailingAnchor.constraint(lessThanOrEqualTo: panel.trailingAnchor, constant: -16),
+            downloadLink.bottomAnchor.constraint(lessThanOrEqualTo: panel.bottomAnchor, constant: -16)
+        ])
+
+        return panel
+    }
+
+    private func makeNtfyMessagePanel() -> NSView {
+        let panel = makeNtfyPanel()
+
+        let title = label("推送内容", size: 12, weight: .semibold, color: .labelColor)
+        title.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(title)
+
+        ntfyMessageField.stringValue = settings.ntfyMessage
+        ntfyMessageField.placeholderString = "起来走走吧！🚶"
+        ntfyMessageField.isBordered = true
+        ntfyMessageField.bezelStyle = .roundedBezel
+        ntfyMessageField.font = NSFont.systemFont(ofSize: 13, weight: .regular)
+        ntfyMessageField.target = self
+        ntfyMessageField.action = #selector(commitNtfyMessage)
+        ntfyMessageField.cell?.sendsActionOnEndEditing = true
+        ntfyMessageField.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(ntfyMessageField)
+
+        let hint = label("可用 %d 插入已坐分钟数，例如「久坐 %d 分钟，起来走两步」。", size: 11, weight: .regular, color: .secondaryLabelColor)
+        hint.maximumNumberOfLines = 0
+        hint.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(hint)
+
+        NSLayoutConstraint.activate([
+            title.topAnchor.constraint(equalTo: panel.topAnchor, constant: 14),
+            title.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 16),
+            title.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -16),
+
+            ntfyMessageField.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 6),
+            ntfyMessageField.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 16),
+            ntfyMessageField.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -16),
+            ntfyMessageField.heightAnchor.constraint(equalToConstant: 26),
+
+            hint.topAnchor.constraint(equalTo: ntfyMessageField.bottomAnchor, constant: 6),
+            hint.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 16),
+            hint.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -16),
+            hint.bottomAnchor.constraint(equalTo: panel.bottomAnchor, constant: -14)
+        ])
+
+        return panel
+    }
+
+    private func makeNtfyAdvancedPanel() -> NSView {
+        let panel = makeNtfyPanel()
+
+        let disclosure = NSButton(
+            title: ntfyAdvancedExpanded ? "▾ 高级设置" : "▸ 高级设置",
+            target: self,
+            action: #selector(toggleNtfyAdvanced)
+        )
+        disclosure.isBordered = false
+        disclosure.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        disclosure.contentTintColor = .secondaryLabelColor
+        disclosure.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(disclosure)
+
+        var constraints: [NSLayoutConstraint] = [
+            disclosure.topAnchor.constraint(equalTo: panel.topAnchor, constant: 12),
+            disclosure.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 14)
+        ]
+
+        if ntfyAdvancedExpanded {
+            let serverTitle = label("服务器地址", size: 11, weight: .medium, color: .secondaryLabelColor)
+            serverTitle.translatesAutoresizingMaskIntoConstraints = false
+            panel.addSubview(serverTitle)
+
+            ntfyServerField.stringValue = settings.ntfyServer
+            ntfyServerField.placeholderString = NtfyPusher.defaultServer
+            ntfyServerField.isBordered = true
+            ntfyServerField.bezelStyle = .roundedBezel
+            ntfyServerField.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+            ntfyServerField.target = self
+            ntfyServerField.action = #selector(commitNtfyServer)
+            ntfyServerField.cell?.sendsActionOnEndEditing = true
+            ntfyServerField.translatesAutoresizingMaskIntoConstraints = false
+            panel.addSubview(ntfyServerField)
+
+            let serverHint = label("默认 ntfy.sh；自托管可改（建议使用 https 地址）。", size: 11, weight: .regular, color: .secondaryLabelColor)
+            serverHint.maximumNumberOfLines = 0
+            serverHint.translatesAutoresizingMaskIntoConstraints = false
+            panel.addSubview(serverHint)
+
+            let priorityTitle = label("优先级", size: 11, weight: .medium, color: .secondaryLabelColor)
+            priorityTitle.translatesAutoresizingMaskIntoConstraints = false
+            panel.addSubview(priorityTitle)
+
+            ntfyPriorityPopup.removeAllItems()
+            ntfyPriorityPopup.addItems(withTitles: ["1 最低", "2 较低", "3 默认", "4 较高", "5 最高"])
+            ntfyPriorityPopup.selectItem(at: min(max(settings.ntfyPriority - 1, 0), 4))
+            ntfyPriorityPopup.target = self
+            ntfyPriorityPopup.action = #selector(changeNtfyPriority)
+            ntfyPriorityPopup.translatesAutoresizingMaskIntoConstraints = false
+            panel.addSubview(ntfyPriorityPopup)
+
+            constraints.append(contentsOf: [
+                serverTitle.topAnchor.constraint(equalTo: disclosure.bottomAnchor, constant: 10),
+                serverTitle.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 16),
+
+                ntfyServerField.topAnchor.constraint(equalTo: serverTitle.bottomAnchor, constant: 4),
+                ntfyServerField.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 16),
+                ntfyServerField.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -16),
+                ntfyServerField.heightAnchor.constraint(equalToConstant: 24),
+
+                serverHint.topAnchor.constraint(equalTo: ntfyServerField.bottomAnchor, constant: 4),
+                serverHint.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 16),
+                serverHint.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -16),
+
+                priorityTitle.topAnchor.constraint(equalTo: serverHint.bottomAnchor, constant: 10),
+                priorityTitle.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 16),
+
+                ntfyPriorityPopup.topAnchor.constraint(equalTo: priorityTitle.bottomAnchor, constant: 4),
+                ntfyPriorityPopup.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 16),
+                ntfyPriorityPopup.bottomAnchor.constraint(equalTo: panel.bottomAnchor, constant: -14)
+            ])
+        } else {
+            constraints.append(disclosure.bottomAnchor.constraint(equalTo: panel.bottomAnchor, constant: -12))
+        }
+
+        NSLayoutConstraint.activate(constraints)
+        return panel
+    }
+
+    private func makeNtfyPanel() -> NSView {
+        let panel = NSView()
+        panel.translatesAutoresizingMaskIntoConstraints = false
+        panel.wantsLayer = true
+        panel.layer?.backgroundColor = UITheme.panelFill.cgColor
+        panel.layer?.cornerRadius = 16
+        panel.layer?.borderWidth = 1
+        panel.layer?.borderColor = UITheme.panelBorder.cgColor
+        return panel
+    }
+
+    private func makeQRImage(from string: String, size: CGFloat) -> NSImage? {
+        guard let data = string.data(using: .utf8),
+              let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(data, forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let output = filter.outputImage, output.extent.width > 0 else { return nil }
+        let scale = size / output.extent.width
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let rep = NSCIImageRep(ciImage: scaled)
+        let image = NSImage(size: NSSize(width: size, height: size))
+        image.addRepresentation(rep)
+        return image
+    }
+
+    @objc private func toggleNtfyEnabled() {
+        settings.ntfyEnabled = (ntfyToggle.state == .on)
+        if settings.ntfyEnabled {
+            _ = settings.ntfyTopic // 触发懒生成，保证频道已就绪
+        }
+        onSettingsChanged?()
+        rebuildContent(preserveScroll: true)
+    }
+
+    @objc private func copyNtfyTopic() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(settings.ntfyTopic, forType: .string)
+    }
+
+    @objc private func openNtfyDownloadPage() {
+        // 统一指向 ntfy 官方手机订阅页，由官方维护各商店下载入口，避免硬编码商店链接失效
+        if let url = URL(string: "https://ntfy.sh/docs/subscribe/phone/") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @objc private func commitNtfyTopic() {
+        let sanitized = NtfyPusher.sanitizeTopic(ntfyTopicField.stringValue)
+        // 留空或全为非法字符时回退到随机生成，避免推到空 topic
+        settings.ntfyTopic = sanitized.isEmpty ? NtfyPusher.generateTopic() : sanitized
+        onSettingsChanged?()
+        rebuildContent(preserveScroll: true) // 刷新二维码与字段显示
+    }
+
+    @objc private func regenerateNtfyTopic() {
+        settings.ntfyTopic = NtfyPusher.generateTopic()
+        onSettingsChanged?()
+        rebuildContent(preserveScroll: true)
+    }
+
+    @objc private func commitNtfyMessage() {
+        let value = ntfyMessageField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        settings.ntfyMessage = value.isEmpty ? "起来走走吧！🚶" : ntfyMessageField.stringValue
+    }
+
+    @objc private func commitNtfyServer() {
+        let value = ntfyServerField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        settings.ntfyServer = value.isEmpty ? NtfyPusher.defaultServer : value
+        rebuildContent(preserveScroll: true) // 服务器变化后刷新二维码
+    }
+
+    @objc private func changeNtfyPriority() {
+        settings.ntfyPriority = ntfyPriorityPopup.indexOfSelectedItem + 1
+    }
+
+    @objc private func toggleNtfyAdvanced() {
+        ntfyAdvancedExpanded.toggle()
+        rebuildContent(preserveScroll: true)
+    }
+
+    @objc private func sendNtfyTest() {
+        let server = settings.ntfyServer
+        let topic = settings.ntfyTopic
+        let priority = settings.ntfyPriority
+        let body = String(format: settings.ntfyMessage, settings.workDurationMinutes)
+        let pusher = ntfyPusher
+        Task { @MainActor in
+            do {
+                try await pusher.push(
+                    server: server, topic: topic,
+                    title: "DingdingWalk", body: body, priority: priority
+                )
+                self.presentNtfyTestResult(success: true, message: nil)
+            } catch {
+                self.presentNtfyTestResult(success: false, message: error.localizedDescription)
+            }
+        }
+    }
+
+    private func presentNtfyTestResult(success: Bool, message: String?) {
+        let alert = NSAlert()
+        if success {
+            alert.messageText = "已发送，请查看手机 ✅"
+            alert.informativeText = "如果没收到，请确认手机 ntfy App 已订阅你的频道。"
+        } else {
+            alert.alertStyle = .warning
+            alert.messageText = "发送失败"
+            alert.informativeText = message ?? "请检查网络或服务器地址后重试。"
+        }
+        alert.addButton(withTitle: "好")
+        if let window = self.window {
+            alert.beginSheetModal(for: window, completionHandler: nil)
+        } else {
+            alert.runModal()
+        }
     }
 
     private func addContentView(_ view: NSView) {
